@@ -34,20 +34,24 @@ jobs:
         run: |
           PKG_PATH=$(find . -name "package.json" -not -path "*/node_modules/*" | head -n 1)
           if [ -z "$PKG_PATH" ]; then
-            echo "ERROR: package.json nahi mila! Kripya app ki files upload karein."
+            echo "ERROR: package.json nahi mila!"
             exit 1
           fi
           PROJECT_DIR=$(dirname "$PKG_PATH")
-          echo "Project found in: $PROJECT_DIR"
           cd "$PROJECT_DIR"
 
           npm install --legacy-peer-deps
           npm install @capacitor/core @capacitor/cli @capacitor/android --legacy-peer-deps
           npm run build
 
-          if [ ! -f "capacitor.config.ts" ] && [ ! -f "capacitor.config.json" ]; then
-            npx cap init "JadooAI" "com.jadooai.app" --web-dir=dist
-          fi
+          rm -f capacitor.config.ts
+          cat << 'EOF' > capacitor.config.json
+          {
+            "appId": "com.jadooai.app",
+            "appName": "JadooAI",
+            "webDir": "dist"
+          }
+          EOF
 
           if [ ! -d "android" ]; then
             npx cap add android
