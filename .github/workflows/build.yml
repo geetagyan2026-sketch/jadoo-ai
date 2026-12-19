@@ -1,4 +1,4 @@
-name: Build JadooAI Android APK
+name: Build JadooAI Signed Release & Debug APK
 
 on:
   push:
@@ -32,7 +32,7 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - name: Install dependencies & Build web bundle
+      - name: Install dependencies & Build Signed Release APK
         run: |
           PKG_PATH=$(find . -name "package.json" -not -path "*/node_modules/*" | head -n 1)
           if [ -z "$PKG_PATH" ]; then
@@ -60,16 +60,39 @@ jobs:
           fi
 
           cd android
+          keytool -genkey -v -keystore jadooai-release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias jadooai -storepass JadooAI@2026 -keypass JadooAI@2026 -dname "CN=JadooAI, OU=App, O=JadooAI, L=Jaipur, ST=Rajasthan, C=IN"
+
+          cat << 'EOF' >> app/build.gradle
+
+          android {
+              signingConfigs {
+                  release {
+                      storeFile file("../jadooai-release.jks")
+                      storePassword "JadooAI@2026"
+                      keyAlias "jadooai"
+                      keyPassword "JadooAI@2026"
+                  }
+              }
+              buildTypes {
+                  release {
+                      signingConfig signingConfigs.release
+                      minifyEnabled false
+                  }
+              }
+          }
+          EOF
+
           chmod +x gradlew
           ./gradlew assembleDebug assembleRelease --no-daemon --no-build-cache
 
           mkdir -p "$GITHUB_WORKSPACE/output_apk"
-          cp app/build/outputs/apk/debug/*.apk "$GITHUB_WORKSPACE/output_apk/" || true
-          cp app/build/outputs/apk/release/*.apk "$GITHUB_WORKSPACE/output_apk/" || true
+          cp app/build/outputs/apk/debug/*.apk "$GITHUB_WORKSPACE/output_apk/JadooAI-Debug.apk" || true
+          cp app/build/outputs/apk/release/*.apk "$GITHUB_WORKSPACE/output_apk/JadooAI-Signed-Release.apk" || true
+          cp jadooai-release.jks "$GITHUB_WORKSPACE/output_apk/jadooai-release.jks" || true
 
-      - name: Upload JadooAI Android APKs
+      - name: Upload JadooAI Release & Debug APKs
         uses: actions/upload-artifact@v4
         with:
-          name: JadooAI-Android-APKs
-          path: output_apk/*.apk
+          name: JadooAI-Store-Ready-APKs
+          path: output_apk/*
           
